@@ -1,0 +1,69 @@
+{
+  "name": "shopbill-desktop",
+  "productName": "ShopBill",
+  "version": "1.0.0",
+  "description": "ShopBill - Complete Retail Billing & POS Software for Windows",
+  "main": "main.cjs",
+  "author": "ShopBill",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "prepare-runtime": "powershell -ExecutionPolicy Bypass -File scripts/prepare-desktop.ps1",
+    "pack": "npm run prepare-runtime && electron-builder --win --dir",
+    "dist": "npm run prepare-runtime && electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.shopbill.desktop",
+    "productName": "ShopBill",
+    "copyright": "Copyright © 2026 ShopBill",
+    "directories": {
+      "output": "dist-installer",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "splash.html"
+    ],
+    "extraResources": [
+      {
+        "from": "staged/php",
+        "to": "php",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "staged/backend",
+        "to": "backend",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ShopBill"
+    },
+    "portable": {
+      "artifactName": "ShopBill-Portable-${version}.exe"
+    }
+  }
+}

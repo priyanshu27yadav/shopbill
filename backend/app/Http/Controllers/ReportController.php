@@ -197,8 +197,12 @@ class ReportController extends Controller
     public function paymentMethods(Request $request)
     {
         $shop = $request->get('current_shop');
-        $startDate = $request->filled('start_date') ? Carbon::parse($request->start_date)->startOfDay() : Carbon::now()->startOfMonth();
-        $endDate = $request->filled('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfDay();
+        $startDate = $request->filled('start_at')
+            ? Carbon::parse($request->start_at)->utc()
+            : ($request->filled('start_date') ? Carbon::parse($request->start_date)->startOfDay() : Carbon::now()->startOfMonth());
+        $endDate = $request->filled('end_at')
+            ? Carbon::parse($request->end_at)->utc()
+            : ($request->filled('end_date') ? Carbon::parse($request->end_date)->endOfDay() : Carbon::now()->endOfDay());
 
         $methods = Payment::where('shop_id', $shop->id)
             ->whereBetween('payment_date', [$startDate, $endDate])

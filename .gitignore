@@ -1,6 +1,7 @@
 # Dependencies
 /backend/vendor/
 /frontend/node_modules/
+/desktop/node_modules/
 
 # Environment
 /backend/.env
@@ -10,6 +11,9 @@
 # Build artifacts & caches
 /frontend/dist/
 /frontend/src-tauri/target/
+/desktop/staged/
+/desktop/dist-installer/
+/desktop/build/
 .vite/
 .turbo/
 npm-debug.log*

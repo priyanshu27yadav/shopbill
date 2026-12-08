@@ -29,11 +29,16 @@ class InvoiceController extends Controller
         $query = Invoice::where('shop_id', $shop->id)
             ->withCount('items');
 
-        // Filter by date range
-        if ($request->filled('start_date')) {
+        // Filter by exact timestamp bounds (local-timezone accurate) or date strings
+        if ($request->filled('start_at')) {
+            $query->where('invoice_date', '>=', Carbon::parse($request->start_at)->utc());
+        } elseif ($request->filled('start_date')) {
             $query->whereDate('invoice_date', '>=', $request->start_date);
         }
-        if ($request->filled('end_date')) {
+
+        if ($request->filled('end_at')) {
+            $query->where('invoice_date', '<=', Carbon::parse($request->end_at)->utc());
+        } elseif ($request->filled('end_date')) {
             $query->whereDate('invoice_date', '<=', $request->end_date);
         }
 
@@ -44,7 +49,16 @@ class InvoiceController extends Controller
 
         // Filter by payment status
         if ($request->filled('payment_status')) {
-            $query->where('payment_status', $request->payment_status);
+            if ($request->payment_status === 'due') {
+                $query->where('balance_due', '>', 0);
+            } else {
+                $query->where('payment_status', $request->payment_status);
+            }
+        }
+
+        // Filter by payment method
+        if ($request->filled('payment_method')) {
+            $query->where('payment_method', $request->payment_method);
         }
 
         // Filter by billing mode
@@ -62,9 +76,25 @@ class InvoiceController extends Controller
             });
         }
 
+        $sortBy = $request->input('sort_by', 'date');
+        $sortDir = strtolower($request->input('sort_dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
         $perPage = $request->integer('per_page', 50);
 
-        if (!$request->filled('start_date') && !$request->filled('end_date') && !$request->filled('status') && !$request->filled('payment_status') && !$request->filled('billing_mode') && !$request->filled('search') && $request->integer('page', 1) === 1) {
+        $isDefaultQuery = !$request->filled('start_at')
+            && !$request->filled('end_at')
+            && !$request->filled('start_date')
+            && !$request->filled('end_date')
+            && !$request->filled('status')
+            && !$request->filled('payment_status')
+            && !$request->filled('payment_method')
+            && !$request->filled('billing_mode')
+            && !$request->filled('search')
+            && $sortBy === 'date'
+            && $sortDir === 'desc'
+            && $request->integer('page', 1) === 1;
+
+        if ($isDefaultQuery) {
             $cacheKey = "shop_{$shop->id}_invoices_p1_per_{$perPage}";
             $invoices = Cache::remember($cacheKey, 120, function () use ($query, $perPage) {
                 return $query->orderBy('invoice_date', 'desc')
@@ -74,9 +104,19 @@ class InvoiceController extends Controller
             return response()->json($invoices);
         }
 
-        $invoices = $query->orderBy('invoice_date', 'desc')
-            ->orderBy('id', 'desc')
-            ->paginate($perPage);
+        switch ($sortBy) {
+            case 'amount':
+                $query->orderBy('final_amount', $sortDir)->orderBy('id', $sortDir);
+                break;
+            case 'due':
+                $query->orderBy('balance_due', $sortDir)->orderBy('id', 'desc');
+                break;
+            default:
+                $query->orderBy('invoice_date', $sortDir)->orderBy('id', $sortDir);
+                break;
+        }
+
+        $invoices = $query->paginate($perPage);
 
         return response()->json($invoices);
     }

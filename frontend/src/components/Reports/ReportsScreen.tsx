@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { reportApi } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { DateRangeCalendar, getLocalDayBoundsIso, toLocalDateStr } from '../Common/DateRangeCalendar';
 
 export const ReportsScreen: React.FC = () => {
   const { shop } = useAuth();
@@ -37,9 +38,11 @@ export const ReportsScreen: React.FC = () => {
     | 'gst'
   >('daily');
 
-  const [date, setDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState<string>(toLocalDateStr(new Date()));
   const [year, setYear] = useState<number>(new Date().getFullYear());
   const [month, setMonth] = useState<number>(new Date().getMonth() + 1);
+  const [payStartDate, setPayStartDate] = useState<string>('');
+  const [payEndDate, setPayEndDate] = useState<string>('');
 
   // Cache fetched reports by tab/date key for instant tab switching
   const [reportsCache, setReportsCache] = useState<Record<string, any>>({});
@@ -48,8 +51,9 @@ export const ReportsScreen: React.FC = () => {
   const cacheKey = useMemo(() => {
     if (activeTab === 'daily') return `daily_${date}`;
     if (activeTab === 'monthly') return `monthly_${year}_${month}`;
+    if (activeTab === 'payments') return `payments_${payStartDate || 'month'}_${payEndDate || 'now'}`;
     return activeTab;
-  }, [activeTab, date, year, month]);
+  }, [activeTab, date, year, month, payStartDate, payEndDate]);
 
   const currentReportData = reportsCache[cacheKey] || null;
 
@@ -80,9 +84,16 @@ export const ReportsScreen: React.FC = () => {
         case 'discounts':
           res = await reportApi.discounts();
           break;
-        case 'payments':
-          res = await reportApi.paymentMethods();
+        case 'payments': {
+          const { start_at, end_at } = getLocalDayBoundsIso(payStartDate, payEndDate);
+          res = await reportApi.paymentMethods({
+            start_date: payStartDate || undefined,
+            end_date: payEndDate || undefined,
+            start_at,
+            end_at,
+          });
           break;
+        }
         case 'credit':
           res = await reportApi.customerCredit();
           break;
@@ -356,6 +367,20 @@ export const ReportsScreen: React.FC = () => {
                 </option>
               ))}
             </select>
+          </div>
+        ) : activeTab === 'payments' ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Filter Payments by Calendar:</span>
+            <DateRangeCalendar
+              startDate={payStartDate}
+              endDate={payEndDate}
+              onChange={(s, e) => {
+                setPayStartDate(s);
+                setPayEndDate(e);
+              }}
+              placeholder="This Month (Default)"
+              align="left"
+            />
           </div>
         ) : (
           <p className="text-xs text-slate-400">

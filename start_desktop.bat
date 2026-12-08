@@ -1,16 +1,15 @@
 @echo off
 echo ========================================================
-echo   SHOPBILL - Launching Windows Desktop Application
+echo   SHOPBILL - Launching Windows Desktop Software
 echo ========================================================
 echo.
 
 cd /d "%~dp0"
 
-echo Starting Laravel Local API Service...
-start /min "ShopBill Local Backend" cmd /k "cd backend && php artisan serve --port=8000"
+if exist "desktop\dist-installer\win-unpacked\ShopBill.exe" (
+    start "" "desktop\dist-installer\win-unpacked\ShopBill.exe"
+    exit /b 0
+)
 
-echo Launching Tauri Desktop Window...
-cd frontend
-call npm run tauri dev
-
-pause
+cd desktop
+call npm start
